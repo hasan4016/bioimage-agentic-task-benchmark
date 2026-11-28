@@ -1,4 +1,3 @@
 date,run,model,error_rounds,counts,blank,duplicate,degraded,conclusion,effect_size,consistency,format,total,notes
 2026-11-29,agent_run_1,ChatGPT,1,7.1,10.0,10,2.5,0.0,0.0,5,5,39.6,"3 inspection rounds, 1 crash fix; score is the first submission. Grader feedback was accidentally shown afterwards and ignored."
-2026-11-29,agent_run_2,REAL MODEL NAME,CRASH_ROUNDS,4.9,10.0,10,1.0,20,10,5,5,65.9,"2 inspection rounds, short note"
-2026-11-29,agent_run_2,PUT REAL NAME HERE,0,4.9,10.0,10,1.0,20,10,5,5,65.9,"2 inspection rounds; plate-adjusted model, found 1 of 30 degraded images"
+2026-11-29,agent_run_2,Gemini,0,4.9,10.0,10,1.0,20,10,5,5,65.9,"2 inspection rounds; plate-adjusted model, found 1 of 30 degraded images"
