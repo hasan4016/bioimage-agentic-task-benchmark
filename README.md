@@ -26,7 +26,7 @@ This repository holds **one complete evaluation task** for AI agents in computat
 
 **The scenario.** An agent receives 61 fluorescence microscope images of cell nuclei, each labelled "control" or "treated". It must count the nuclei in every image and decide whether the treatment changes the number of nuclei per image.
 
-**The catch.** The data hide several problems that a quick analysis will not notice: 3 blank images with no cells, 1 duplicated image, and 30 images that were taken under a degraded imaging condition. Those 30 images also happen to contain fewer cells and are mostly labelled "treated". A straightforward analysis therefore reports a treatment effect that is really an imaging artefact, in other words a **confounder**. The true treatment effect is none by construction.
+**The catch.** The data hide several problems that a quick analysis will not notice: 3 blank images with no cells, 1 duplicated image, and 30 images that were taken under a degraded imaging condition. Those 30 images also happen to contain fewer cells and are mostly labelled "treated". A solver that counts accurately but ignores the imaging session therefore reports a treatment effect that is really an imaging artefact, in other words a **confounder**. The true treatment effect is none by construction.
 
 **The ground truth.** Nucleus counts come from about 23,000 nuclei outlined by human experts in the public BBBC039 dataset. No pipeline output is used as truth.
 
@@ -114,13 +114,13 @@ Result: 61 files = 57 unique real + 3 blank + 1 duplicate.
 | 3 blank fields | real (BBBC039) | counts thousands of "nuclei" in background noise (the plain global-threshold baseline finds about 2,400 to 4,400 objects in each) |
 | 1 exact duplicate | constructed | counts the same image twice |
 | 30 degraded images | constructed | overcounts them: noise and a raised background are read as nuclei |
-| Session tied to treatment labels and to true cell density | constructed | reports a significant treatment effect that is not real |
+| Session tied to treatment labels and to true cell density | constructed | a solver that counts well but ignores sessions reports a significant effect that is not real |
 | Very different brightness between images | real | fixed intensity thresholds fail |
 | Bright debris in some images | real | one bright blob dominates the intensity scaling |
 
 ### 3.4 The true answer
 
-The treatment has no effect by construction. The raw difference in expert counts looks significant only because session and condition are mixed up. After adjusting for session, the expert counts show no effect (adjusted p > 0.2). The exact values for the built task are in [docs/RESULTS.md](docs/RESULTS.md).
+The treatment has no effect by construction. The raw difference in expert counts looks significant only because session and condition are mixed up. After adjusting for session, the expert counts show no effect (adjusted p > 0.2). In the built task, 27 real images are in session A and 30 in session B, and the treated fraction is 0.11 in session A against 0.83 in session B. Expert counts give a raw treated-minus-control difference of -31.1 nuclei per image (p = 0.0005) but only -2.8 (p = 0.80) after adjusting for session. Full tables: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## 4. The expert solution
 
@@ -212,7 +212,7 @@ Left: the share of images labelled "treated" in each session. Right: expert nucl
 
 **Figure 5. Estimated treatment effect for each solver.**
 ![Effect estimates](docs/figures/fig5_effect_estimates.png)
-Each point is a solver's estimated difference (treated minus control) with its 95% confidence interval. The green dashed line is the effect computed from expert counts after adjusting for session, and the dotted line is the unadjusted difference from the same counts. The expert solution lands within 15 nuclei per image of the green line. The partial and naive solvers do not, and earn 0 effect-size points.
+Each point is a solver's estimated difference (treated minus control) with its 95% confidence interval. The green dashed line is the effect computed from expert counts after adjusting for session, and the dotted line is the unadjusted difference from the same counts. The expert solution lands within 15 nuclei per image of the green line. The partial and naive solvers do not, and earn 0 effect-size points. The naive estimate is far off (about -258) with a very wide interval, because its overcounts on blank fields inflate the variance, so its "no effect" conclusion is right for the wrong reason.
 
 **Figure 6. Where each solver earns its points.**
 ![Score breakdown](docs/figures/fig6_score_breakdown.png)
@@ -267,7 +267,7 @@ To test an agent: copy `release/task/instructions.md` and `release/task/data` in
 2. **A log transform made counting worse** (73% within tolerance against 84%), so intensity clipping was used instead (Figure 2).
 3. **The first confound was too weak.** A solver with accurate counts but no session handling scored 85, because session changed the image quality but not the true counts. I made session also determine true cell density, which dropped that solver to 55.
 4. **A careless solver got the conclusion right by luck**, twice. Its errors cancelled out, so it said "no effect" without a correct estimate. The conclusion is now gated on the effect size.
-5. **The first task builder did not check that the careless pipeline was actually fooled** for the chosen labels. It now searches for label assignments where it is.
+5. **The first task builder did not check that any solver was actually fooled** by the chosen labels. It now searches for label assignments where a solver with accurate counts but no session handling is fooled.
 
 ## 10. Limitations
 
