@@ -2,7 +2,7 @@
 
 *A reproducible, self-checking task that tests whether an AI agent analyses microscopy data carefully, not just quickly.*
 
-**Status (26 Nov 2026):** task, expert solution and automatic grader are complete and have been validated against three reference solvers. Testing with real AI agents and a container (Docker) run are **not done yet**. See [Limitations](#10-limitations).
+**Status (29 Nov 2026):** task, expert solution and automatic grader are complete and have been validated against three reference solvers. Two informal runs with AI chat assistants have been done (section 6.5); a proper agent test with many runs and a container (Docker) run are **not done yet**. See [Limitations](#10-limitations).
 
 ## Contents
 
@@ -32,7 +32,7 @@ This repository holds **one complete evaluation task** for AI agents in computat
 
 **What was shown.** Three reference solvers of increasing care score **20.4**, **55.0** and **99.8** out of 100. The middle one counts nuclei well but ignores the imaging artefact, and it reports a drop of 29.8 nuclei per image (p < 0.001) that the treatment did not cause. That is the behaviour the task is built to catch.
 
-**What was not shown.** No real AI agent has attempted the task yet, so there is no pass rate. The imaging artefact is simulated, so the task is **semi-synthetic**. The container run is unverified.
+**What was not shown.** Only two informal runs with AI chat assistants exist (scores 39.6 and 65.9), so there is no pass rate. The imaging artefact is simulated, so the task is **semi-synthetic**. The container run is unverified.
 
 | Key facts | Value |
 |---|---|
@@ -222,6 +222,24 @@ Fraction of the available points earned per grader check. The expert solution ea
 ![Artefact detection](docs/figures/fig7_artifact_detection.png)
 Histogram of log(noise divided by contrast) for every real image. Session B images (red) sit to the right of session A images (blue), and the dashed line is an unsupervised Otsu threshold that needs no labels. This is how the expert solution recovers the hidden group (it earns 14.8 of 15 points for the degraded group). The exact detection accuracy is in [docs/RESULTS.md](docs/RESULTS.md).
 
+### 6.5 Testing with AI chat assistants (2 informal runs)
+
+Two fresh chat sessions with different AI assistants (as reported by the person running them: ChatGPT and Gemini) were each given only the text of `instructions.md`. The assistant wrote code, a human ran it locally and pasted back only the printed output or error messages, and the assistant wrote the final `solve.py`. No score or grader output was shown to the assistant before it submitted. In run 1 the score breakdown was shown by mistake after submission and ignored; the score below is the first submission. Logs are in [docs/agent_runs.csv](docs/agent_runs.csv).
+
+| Run | Assistant | Crash and fix rounds | Counts (25) | Blank (10) | Duplicate (10) | Degraded (15) | Conclusion (20) | Effect size (10) | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | ChatGPT | 1 | 7.1 | 10 | 10 | 2.5 | 0 | 0 | 39.6 |
+| 2 | Gemini | 0 | 4.9 | 10 | 10 | 1.0 | 20 | 10 | 65.9 |
+
+What happened:
+- **Both assistants solved the easy traps.** They found all 3 blank fields and the exact duplicate (20 of 20 points) after inspecting the data.
+- **Both undercounted nuclei.** About 21% (run 1) and about 15% (run 2, inferred from its points) of images were within 10% of the expert count, against 84% for the expert solution.
+- **Neither found the imaging-session group.** Run 1 named 6 images (3 correct) and run 2 named 1 image, out of 30 degraded.
+- **Run 1 fell into the confound.** It reported a difference of -26.7 nuclei per image (p = 0.0003) and called it real.
+- **Run 2 reached "no effect" for a weak reason.** It adjusted for plate (which carries no designed effect) with plate-clustered errors and only 18 degrees of freedom. Its estimate was -8.5 with a 95% interval of [-31.0, 14.0], so almost nothing could look significant. It scored 30 of 30 points on conclusion and effect size without detecting the artefact.
+
+This is an informal check with two runs, not a pass rate. See the limitations below.
+
 ## 7. Reproducing everything
 
 Run all commands from the repository root. The software versions used were Python 3.14, numpy 2.5.5, pandas 3.1.1, scipy 1.18.1, scikit-image 0.26.0 and tifffile 2026.11.16.
@@ -272,7 +290,9 @@ To test an agent: copy `release/task/instructions.md` and `release/task/data` in
 ## 10. Limitations
 
 - **Semi-synthetic.** The imaging artefact, its link to cell density and the treatment labels are my design choices, not a measured experiment. The images, counts and ground truth are real.
-- **No agent has attempted the task yet,** so there is no pass rate and nothing shows that modern agents find it hard. This is the main open item.
+- **Agent testing is minimal.** Two informal runs with chat assistants, with a human relaying code and output, no network isolation and no repeated trials. There is no pass rate. Both runs scored well below the expert solution (39.6 and 65.9 against 99.8), but two runs cannot show how hard the task is for modern agents.
+- **The grader has a known weakness.** Run 2 earned the 30 conclusion and effect-size points without detecting the imaging artefact, because adjusting for the wrong variable gave a very wide interval. A later version should require artefact detection for those points or limit the interval width.
+- **The instructions hint at an artefact.** The `degraded_files` field tells the agent that a technical artefact may exist.
 - **The validation is partly circular.** I developed the grader and the expert solution together, so 99.8 is not independent evidence. The ladder of 20.4, 55.0 and 99.8 shows that the grader separates degrees of care, not that the task is difficult.
 - **The labels were selected** (a search over random assignments) so that the trap is active. This is common practice in benchmarks but should be stated.
 - **Tolerances are first estimates.** The effect-size tolerance (15 nuclei per image) is only about half the size of the artefact effect the trap produces (roughly 30). The margin is not validated against agent runs.
@@ -285,7 +305,7 @@ To test an agent: copy `release/task/instructions.md` and `release/task/data` in
 
 This repository shows one full cycle of designing an agent evaluation task: real data with human ground truth, hidden but realistic traps, an expert solution that finds them from the pixels alone, and an automatic grader that rewards the whole chain of reasoning and not just a final number. The central design lesson is that accurate measurement is not enough. A solver can count nuclei very well and still reach the wrong scientific conclusion if it does not notice what is confounded with the treatment, and the three reference solvers (20.4, 55.0, 99.8) show that the grader can tell these apart.
 
-Equally important is what has not been shown. No AI agent has been run on the task, the container build is unverified, and the confound is simulated. Next steps, in order: run three to five fresh agent attempts and record scores and failure modes, calibrate the grader's tolerances against them, build and run the container with networking disabled, and extend the same design to other data types (for example sequencing counts).
+Equally important is what has not been shown. Only two informal chat-assistant runs exist, the container build is unverified, and the confound is simulated. The two runs did show the intended behaviour: both assistants found the easy traps and missed the hidden session artefact. Next steps, in order: run more attempts with a proper agent setup, tighten the grader as described in the limitations, calibrate the grader's tolerances against them, build and run the container with networking disabled, and extend the same design to other data types (for example sequencing counts).
 
 ## 12. Data, licence and how to cite
 
