@@ -7,6 +7,8 @@ from grader import grade
 
 run, model, rounds = sys.argv[1], sys.argv[2], sys.argv[3]
 notes = " ".join(sys.argv[4:])
+if "REAL" in model or "MODEL" in model or not rounds.isdigit():
+    raise SystemExit('replace the placeholders: model name and a numeric crash count')
 out = Path(run).expanduser() / "output"
 if not (out / "results.csv").exists():
     raise SystemExit(f"no output found in {out}: run the agent first, nothing logged")
