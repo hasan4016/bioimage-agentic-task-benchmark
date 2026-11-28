@@ -1,2 +1,2 @@
 date,run,model,error_rounds,counts,blank,duplicate,degraded,conclusion,effect_size,consistency,format,total,notes
-2026-11-29,agent_run_1,ChatGPT,1,7.1,10.0,10,2.5,0.0,0.0,5,5,39.6,"3 inspection rounds, 1 crash fix (wrong library for fill_holes)"
+2026-11-29,agent_run_1,ChatGPT,1,7.1,10.0,10,2.5,0.0,0.0,5,5,39.6,"3 inspection rounds, 1 crash fix; score is the first submission. Grader feedback was accidentally shown afterwards and ignored."
