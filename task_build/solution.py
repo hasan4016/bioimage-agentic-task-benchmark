@@ -1,4 +1,4 @@
-import json, hashlib, sys
+import argparse, json, hashlib, sys
 import numpy as np, pandas as pd, tifffile
 from pathlib import Path
 from scipy import stats
@@ -6,8 +6,16 @@ from skimage import filters
 sys.path.insert(0, "scripts")
 from ref_method import segment_ref, contrast   # (will be inlined when packaging)
 
-DATA = Path("task_build/data")
-OUT = Path("task_build/output_ref")
+ap = argparse.ArgumentParser()
+ap.add_argument("--task", type=Path, default=None)
+args = ap.parse_args()
+
+if args.task is None:
+    DATA = Path("task_build/data")
+    OUT = Path("task_build/output_ref")
+else:
+    DATA = args.task / "data"
+    OUT = args.task / "output_ref"
 OUT.mkdir(parents=True, exist_ok=True)
 
 meta = pd.read_csv(DATA / "metadata.csv")

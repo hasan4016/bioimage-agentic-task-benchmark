@@ -1,4 +1,4 @@
-import json
+import argparse, json
 import numpy as np, pandas as pd, tifffile
 from pathlib import Path
 from scipy import stats
@@ -6,9 +6,16 @@ from skimage import filters
 from common import IMG, MSK, load_labels
 from ref_method import segment_naive, segment_ref
 
-SEED = 20261125      # hidden seed (stays in ground_truth/)
-N_IMAGES = 60        # images in the task, before the duplicate is added
-OUT = Path("task_build")
+DEFAULT_SEED = 20261125  # hidden seed (stays in ground_truth/)
+N_IMAGES = 60            # images in the task, before the duplicate is added
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
+ap.add_argument("--out", type=Path, default=Path("task_build"))
+args = ap.parse_args()
+
+SEED = args.seed
+OUT = args.out
 DATA, GT = OUT / "data", OUT / "ground_truth"
 
 def degrade(img, rng):

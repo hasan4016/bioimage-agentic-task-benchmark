@@ -1,12 +1,16 @@
-import json, shutil
+import argparse, json, shutil
 import numpy as np, pandas as pd
 from pathlib import Path
 from scipy import stats
 
-src, dst = Path("task_build/output_ref"), Path("task_build/output_partial")
+ap = argparse.ArgumentParser()
+ap.add_argument("--task", type=Path, default=Path("task_build"))
+args = ap.parse_args()
+
+src, dst = args.task / "output_ref", args.task / "output_partial"
 shutil.copytree(src, dst, dirs_exist_ok=True)
 
-meta = pd.read_csv("task_build/data/metadata.csv")
+meta = pd.read_csv(args.task / "data/metadata.csv")
 res = pd.read_csv(src / "results.csv")
 fl = pd.read_csv(src / "qc_flags.csv")
 d = meta.merge(res, on="file")

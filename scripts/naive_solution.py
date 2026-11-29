@@ -1,11 +1,15 @@
-import json
+import argparse, json
 import numpy as np, pandas as pd, tifffile
 from pathlib import Path
 from scipy import stats
 from ref_method import segment_naive
 
-DATA = Path("task_build/data")
-OUT = Path("task_build/output_naive")
+ap = argparse.ArgumentParser()
+ap.add_argument("--task", type=Path, default=Path("task_build"))
+args = ap.parse_args()
+
+DATA = args.task / "data"
+OUT = args.task / "output_naive"
 OUT.mkdir(parents=True, exist_ok=True)
 
 meta = pd.read_csv(DATA / "metadata.csv")
