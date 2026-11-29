@@ -2,7 +2,7 @@
 
 *A reproducible, self-checking task that tests whether an AI agent analyses microscopy data carefully, not just quickly.*
 
-**Status (29 Nov 2026):** task, expert solution and automatic grader are complete and have been validated against three reference solvers. Two informal runs with AI chat assistants have been done (section 6.5); a proper agent test with many runs and a container (Docker) run are **not done yet**. See [Limitations](#10-limitations).
+**Status (29 Nov 2026):** task, expert solution and automatic grader are complete and have been validated against three reference solvers. Two informal runs with AI chat assistants have been done (section 6.5); a proper agent test with many runs is **not done yet**. The packaged task and expert solution have been run in an offline container (section 6.8). See [Limitations](#10-limitations).
 
 ## Contents
 
@@ -32,7 +32,7 @@ This repository holds **one complete evaluation task** for AI agents in computat
 
 **What was shown.** Three reference solvers of increasing care score **20.4**, **55.0** and **99.8** out of 100. The middle one counts nuclei well but ignores the imaging artefact, and it reports a drop of 29.8 nuclei per image (p < 0.001) that the treatment did not cause. That is the behaviour the task is built to catch.
 
-**What was not shown.** Only two informal runs with AI chat assistants exist (scores 39.6 and 65.9), so there is no pass rate. The imaging artefact is simulated, so the task is **semi-synthetic**. The container run is unverified.
+**What was not shown.** Only two informal runs with AI chat assistants exist (scores 39.6 and 65.9), so there is no pass rate. The imaging artefact is simulated, so the task is **semi-synthetic**. An offline container run was verified for the expert solution only, not for an agent.
 
 | Key facts | Value |
 |---|---|
@@ -240,6 +240,38 @@ What happened:
 
 This is an informal check with two runs, not a pass rate. See the limitations below.
 
+### 6.6 Grader v2 (a change made after seeing agent results)
+
+Run 2 earned the 30 conclusion and effect-size points without detecting the imaging artefact (section 6.5). Grader v2 (`scripts/grader_v2.py`) is identical to v1 except for one rule: those two checks are awarded only if the degraded-group F1 is at least 0.5. The v1 grader (`scripts/grader.py`) is unchanged, so every earlier score can still be reproduced.
+
+| Output | Degraded-group F1 | v1 total | v2 total |
+|---|---|---|---|
+| Expert solution | 0.98 | 99.8 | 99.8 |
+| Partial solver | 0.00 | 55.0 | 55.0 |
+| Naive solver | 0.00 | 20.4 | 20.4 |
+| Agent run 1 | 0.17 | 39.6 | 39.6 |
+| Agent run 2 | 0.06 | 65.9 | 35.9 |
+
+Two caveats. Grader v2 was designed after seeing runs 1 and 2, so it is a post-hoc change and those two runs cannot test it fairly. And the threshold of 0.5 is arbitrary: every output other than the expert scored 0.17 or less and the expert scored 0.98, so any threshold in between would rank these five outputs the same way. Details are in [docs/GRADER_V2.md](docs/GRADER_V2.md).
+
+### 6.7 Multi-seed check
+
+Five more task instances were generated with `scripts/make_task.py --seed` (seeds 101 to 105), and the three reference solvers were run on each. Totals under the v1 grader:
+
+| Seed | Naive | Partial | Expert |
+|---|---|---|---|
+| 101 | 17.1 | 55.0 | 100.0 |
+| 102 | 20.9 | 55.0 | 100.0 |
+| 103 | 18.7 | 55.0 | 100.0 |
+| 104 | 16.6 | 54.6 | 99.6 |
+| 105 | 16.6 | 55.0 | 99.8 |
+
+The ordering naive < partial < expert held on all five instances. The v2 totals are identical to the v1 totals for all fifteen outputs. Raw and session-adjusted effects for each seed are in [docs/MULTI_SEED.md](docs/MULTI_SEED.md). All instances draw on the same 200 source images (including the same three blank fields), and the expert method was developed on those images, so this shows that the design is not tied to one seed, not that it generalises to other data.
+
+### 6.8 Offline container test
+
+The packaged task was built into a Docker image (`python:3.14-slim`, with numpy 2.5.5, pandas 3.1.1, scipy 1.18.1, scikit-image 0.26.0 and tifffile 2026.11.16 pinned) and the expert solution was run inside it with `--network none`. A request to an external site from inside the container failed with "Temporary failure in name resolution", the solution wrote all four deliverables, and the v1 grader scored them 99.8, the same as the local run. The image holds only the agent-visible files; the answer key and the solution are mounted read-only at run time. Commands are in [docs/DOCKER_TEST.md](docs/DOCKER_TEST.md). This tests the task and the expert solution, not an AI agent running in a container, and the base image tag is not pinned to a digest.
+
 ## 7. Reproducing everything
 
 Run all commands from the repository root. The software versions used were Python 3.14, numpy 2.5.5, pandas 3.1.1, scipy 1.18.1, scikit-image 0.26.0 and tifffile 2026.11.16.
@@ -255,6 +287,7 @@ Run all commands from the repository root. The software versions used were Pytho
     python scripts/naive_solution.py        # naive outputs
     python scripts/ablation_partial.py      # partial outputs
     python scripts/grader.py task_build/output_ref
+    python scripts/grader_v2.py task_build/output_ref
     python scripts/09_make_figures.py       # figures and docs/RESULTS.md
     python scripts/package_task.py          # release/: agent-visible task + hidden files
 
@@ -271,6 +304,8 @@ To test an agent: copy `release/task/instructions.md` and `release/task/data` in
     scripts/ref_method.py         expert and naive segmentation
     scripts/make_task.py          task generator
     scripts/grader.py             automatic grader
+    scripts/grader_v2.py          grader v2: gates conclusion and effect size on artefact detection
+    scripts/grade_v1_task.py      runs the v1 grader on any task folder
     scripts/package_task.py       builds the self-contained release folder
     scripts/naive_solution.py     naive reference solver
     scripts/ablation_partial.py   partial reference solver
@@ -286,26 +321,28 @@ To test an agent: copy `release/task/instructions.md` and `release/task/data` in
 3. **The first confound was too weak.** A solver with accurate counts but no session handling scored 85, because session changed the image quality but not the true counts. I made session also determine true cell density, which dropped that solver to 55.
 4. **A careless solver got the conclusion right by luck**, twice. Its errors cancelled out, so it said "no effect" without a correct estimate. The conclusion is now gated on the effect size.
 5. **The first task builder did not check that any solver was actually fooled** by the chosen labels. It now searches for label assignments where a solver with accurate counts but no session handling is fooled.
+6. **Run 2 exposed a grader weakness.** An agent earned 30 points without finding the artefact, so grader v2 was added after the fact (section 6.6).
 
 ## 10. Limitations
 
 - **Semi-synthetic.** The imaging artefact, its link to cell density and the treatment labels are my design choices, not a measured experiment. The images, counts and ground truth are real.
 - **Agent testing is minimal.** Two informal runs with chat assistants, with a human relaying code and output, no network isolation and no repeated trials. There is no pass rate. Both runs scored well below the expert solution (39.6 and 65.9 against 99.8), but two runs cannot show how hard the task is for modern agents.
-- **The grader has a known weakness.** Run 2 earned the 30 conclusion and effect-size points without detecting the imaging artefact, because adjusting for the wrong variable gave a very wide interval. A later version should require artefact detection for those points or limit the interval width.
+- **The grader has a known weakness.** Run 2 earned the 30 conclusion and effect-size points without detecting the imaging artefact, because adjusting for the wrong variable gave a very wide interval. Grader v2 (section 6.6) addresses this, but it was designed after seeing these two runs and has not been tested on fresh runs.
 - **The instructions hint at an artefact.** The `degraded_files` field tells the agent that a technical artefact may exist.
 - **The validation is partly circular.** I developed the grader and the expert solution together, so 99.8 is not independent evidence. The ladder of 20.4, 55.0 and 99.8 shows that the grader separates degrees of care, not that the task is difficult.
 - **The labels were selected** (a search over random assignments) so that the trap is active. This is common practice in benchmarks but should be stated.
 - **Tolerances are first estimates.** The effect-size tolerance (15 nuclei per image) is only about half the size of the artefact effect the trap produces (roughly 30). The margin is not validated against agent runs.
 - **The blank-field rule is based on three examples,** which are all separated from real images by a large gap (contrast 14 to 17 against 513 or more), but three is a small number.
 - **Method choice and evaluation use the same images,** apart from the weak held-out check in section 6.2.
-- **The container build is untested.** `package_task.py` writes a Dockerfile, but I have not built or run it, so the "runs offline in a container" claim is unverified.
+- **The container test covers the expert solution only.** The packaged task and expert solution were run in an offline container (section 6.8), but no AI agent has been run in a container, and the base image tag is not pinned to a digest.
+- **Automated agent runs are not set up.** An attempt to script runs with a terminal coding agent was dropped: its automatic mode was reported as unavailable on the test machine, and a planned file-access (leak) test could not be run because the usage quota was exhausted. Without verified isolation, a scripted run could not be trusted not to read the answer key.
 - **One task only.** The expert solution and grader are public here, so this is a demonstration, not a secure benchmark item.
 
 ## 11. Conclusion
 
 This repository shows one full cycle of designing an agent evaluation task: real data with human ground truth, hidden but realistic traps, an expert solution that finds them from the pixels alone, and an automatic grader that rewards the whole chain of reasoning and not just a final number. The central design lesson is that accurate measurement is not enough. A solver can count nuclei very well and still reach the wrong scientific conclusion if it does not notice what is confounded with the treatment, and the three reference solvers (20.4, 55.0, 99.8) show that the grader can tell these apart.
 
-Equally important is what has not been shown. Only two informal chat-assistant runs exist, the container build is unverified, and the confound is simulated. The two runs did show the intended behaviour: both assistants found the easy traps and missed the hidden session artefact. Next steps, in order: run more attempts with a proper agent setup, tighten the grader as described in the limitations, calibrate the grader's tolerances against them, build and run the container with networking disabled, and extend the same design to other data types (for example sequencing counts).
+Equally important is what has not been shown. Only two informal chat-assistant runs exist, grader v2 has not been tested on fresh runs, and the confound is simulated. The two runs did show the intended behaviour: both assistants found the easy traps and missed the hidden session artefact. Next steps, in order: run more attempts with a proper agent setup, test grader v2 on fresh runs, calibrate the grader's tolerances against them, run an agent inside a verified isolated container, and extend the same design to other data types (for example sequencing counts).
 
 ## 12. Data, licence and how to cite
 
